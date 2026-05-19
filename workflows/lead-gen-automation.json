@@ -1,0 +1,139 @@
+{
+  "name": "Lead Gen Automation — Form to CRM + Email",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "new-lead",
+        "responseMode": "onReceived",
+        "responseData": "allEntries"
+      },
+      "id": "1",
+      "name": "Webhook — New Lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "notes": "Receives lead from website form, Typeform, or any source via webhook"
+    },
+    {
+      "parameters": {
+        "resource": "spreadsheet",
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": "Leads",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $json.name }}",
+            "Email": "={{ $json.email }}",
+            "Phone": "={{ $json.phone }}",
+            "Company": "={{ $json.company }}",
+            "Message": "={{ $json.message }}",
+            "Source": "={{ $json.source }}",
+            "Date": "={{ $now.format('yyyy-MM-dd HH:mm') }}",
+            "Status": "New"
+          }
+        }
+      },
+      "id": "2",
+      "name": "Save to Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [480, 300]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "complete",
+        "modelId": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are a professional sales assistant. Write a warm, personalized follow-up email for a new lead. Keep it under 150 words. Be friendly, mention their company/name, and offer a specific next step (15-min call). Do NOT use generic phrases like 'I hope this email finds you well'."
+            },
+            {
+              "role": "user",
+              "content": "Lead details:\nName: {{ $('Webhook — New Lead').item.json.name }}\nCompany: {{ $('Webhook — New Lead').item.json.company }}\nMessage they sent: {{ $('Webhook — New Lead').item.json.message }}\n\nWrite the follow-up email body only (no subject line)."
+            }
+          ]
+        }
+      },
+      "id": "3",
+      "name": "AI — Write Personalized Email",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ $('Webhook — New Lead').item.json.email }}",
+        "subject": "Re: Your inquiry — {{ $('Webhook — New Lead').item.json.name }}",
+        "emailType": "text",
+        "message": "={{ $json.message.content }}",
+        "options": {
+          "appendAttribution": false
+        }
+      },
+      "id": "4",
+      "name": "Send Follow-up Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "channel": "leads-channel",
+        "text": "🔥 New Lead!\n*Name:* {{ $('Webhook — New Lead').item.json.name }}\n*Company:* {{ $('Webhook — New Lead').item.json.company }}\n*Email:* {{ $('Webhook — New Lead').item.json.email }}\n*Message:* {{ $('Webhook — New Lead').item.json.message }}\n\n✉️ Personalized email sent automatically.",
+        "otherOptions": {}
+      },
+      "id": "5",
+      "name": "Notify Team on Slack",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [960, 500]
+    }
+  ],
+  "connections": {
+    "Webhook — New Lead": {
+      "main": [
+        [
+          { "node": "Save to Google Sheets", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Save to Google Sheets": {
+      "main": [
+        [
+          { "node": "AI — Write Personalized Email", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "AI — Write Personalized Email": {
+      "main": [
+        [
+          { "node": "Send Follow-up Email", "type": "main", "index": 0 },
+          { "node": "Notify Team on Slack", "type": "main", "index": 0 }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "_readme": {
+    "description": "Captures new leads from a webhook, saves to Google Sheets, generates a personalized AI email, sends it automatically, and notifies your team on Slack.",
+    "setup_steps": [
+      "1. Replace YOUR_GOOGLE_SHEET_ID with your actual Google Sheet ID",
+      "2. Connect Google Sheets credential (OAuth2)",
+      "3. Connect OpenAI credential (API Key from platform.openai.com)",
+      "4. Connect Gmail credential (OAuth2)",
+      "5. Connect Slack credential (OAuth2) — or delete this node if not using Slack",
+      "6. Copy the webhook URL from node 1 and paste into your website form or Typeform"
+    ]
+  }
+}

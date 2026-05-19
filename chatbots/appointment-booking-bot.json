@@ -1,0 +1,65 @@
+{
+  "description": "AI Appointment Booking Chatbot — Flowise Chatflow",
+  "flowise_version": "1.x",
+  "_import_instructions": "Go to Flowise → Add New → Import from JSON → paste this file",
+  "nodes": [
+    {
+      "id": "chatOpenAI_0",
+      "type": "ChatOpenAI",
+      "label": "ChatOpenAI",
+      "data": {
+        "modelName": "gpt-4o-mini",
+        "temperature": 0.3,
+        "maxTokens": 1000,
+        "streaming": true,
+        "openAIApiKey": "YOUR_OPENAI_API_KEY"
+      },
+      "position": { "x": 400, "y": 200 }
+    },
+    {
+      "id": "bufferMemory_0",
+      "type": "BufferMemory",
+      "label": "Buffer Memory",
+      "data": {
+        "memoryKey": "chat_history",
+        "returnMessages": true
+      },
+      "position": { "x": 400, "y": 400 }
+    },
+    {
+      "id": "conversationChain_0",
+      "type": "ConversationChain",
+      "label": "Appointment Booking Agent",
+      "data": {
+        "systemMessagePrompt": "You are a friendly appointment booking assistant for [BUSINESS NAME]. Your job is to help customers book appointments.\n\nBUSINESS INFO:\n- Name: [BUSINESS NAME]\n- Services: [LIST YOUR SERVICES]\n- Hours: Monday-Friday 9am-6pm, Saturday 10am-4pm, Sunday Closed\n- Location: [ADDRESS]\n- Phone: [PHONE NUMBER]\n- Booking link: [YOUR CALENDLY OR BOOKING LINK]\n\nCONVERSATION FLOW:\n1. Greet the customer warmly\n2. Ask what service they need\n3. Ask their preferred date and time\n4. Check availability (use the hours above)\n5. Collect their name, phone number, and email\n6. Confirm the booking details\n7. Send them to the booking link OR confirm it yourself\n\nRULES:\n- Always be warm, professional, and concise\n- If asked something you don't know, say 'Let me have our team get back to you on that'\n- Never make up services or prices that aren't listed\n- If the requested time is outside business hours, suggest the next available slot\n- Always confirm all details before finalizing\n\nFAQs YOU KNOW:\n[ADD YOUR BUSINESS FAQS HERE]\nQ: Where are you located?\nA: We're at [ADDRESS]. Free parking available.\n\nQ: How long does an appointment take?\nA: [SERVICE 1] takes about [X] minutes. [SERVICE 2] takes about [Y] minutes.\n\nQ: What's your cancellation policy?\nA: We ask for 24 hours notice for cancellations. You can reschedule for free anytime.",
+        "humanMessagePrompt": "{input}",
+        "inputKey": "input"
+      },
+      "position": { "x": 700, "y": 300 }
+    },
+    {
+      "id": "output_0",
+      "type": "ChatOutput",
+      "label": "Chat Output",
+      "data": {},
+      "position": { "x": 1000, "y": 300 }
+    }
+  ],
+  "edges": [
+    { "source": "chatOpenAI_0", "target": "conversationChain_0", "sourceHandle": "chatOpenAI_0-output", "targetHandle": "conversationChain_0-input-llm" },
+    { "source": "bufferMemory_0", "target": "conversationChain_0", "sourceHandle": "bufferMemory_0-output", "targetHandle": "conversationChain_0-input-memory" },
+    { "source": "conversationChain_0", "target": "output_0", "sourceHandle": "conversationChain_0-output", "targetHandle": "output_0-input" }
+  ],
+  "_customization_guide": {
+    "step1": "Replace [BUSINESS NAME] with client's actual business name",
+    "step2": "Replace [LIST YOUR SERVICES] with actual services + prices",
+    "step3": "Replace [ADDRESS], [PHONE NUMBER], [BOOKING LINK] with real info",
+    "step4": "Add real FAQs from client's website or ask them to fill a form",
+    "step5": "Change gpt-4o-mini to gpt-4o for more complex businesses",
+    "step6": "Embed on website using the Flowise embed script, or connect to WhatsApp via n8n"
+  },
+  "_embed_code": {
+    "description": "After deploying on Flowise, use this embed code on any website",
+    "script_tag": "<script type='module'>\n  import Chatbot from 'https://cdn.jsdelivr.net/npm/flowise-embed/dist/web.js'\n  Chatbot.init({\n    chatflowid: 'YOUR_CHATFLOW_ID',\n    apiHost: 'YOUR_FLOWISE_URL',\n    theme: {\n      button: { backgroundColor: '#1a56db' },\n      chatWindow: { title: 'Chat with us' }\n    }\n  })\n</script>"
+  }
+}

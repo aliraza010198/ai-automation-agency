@@ -1,0 +1,178 @@
+{
+  "name": "Social Media Content Pipeline — Idea to 5 Platforms",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 9 * * 1"
+            }
+          ]
+        }
+      },
+      "id": "1",
+      "name": "Schedule — Every Monday 9am",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [240, 300],
+      "notes": "Triggers every Monday. Change the cron to your preferred schedule."
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": "Content Ideas",
+        "options": {
+          "range": "A2:C"
+        }
+      },
+      "id": "2",
+      "name": "Get Content Ideas from Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [480, 300],
+      "notes": "Reads content ideas. Sheet columns: Idea | Tone | Target Audience"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{ $json.Status }}",
+              "operation": "isEmpty"
+            }
+          ]
+        }
+      },
+      "id": "3",
+      "name": "Filter — Only Pending Ideas",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 1,
+      "position": [720, 300]
+    },
+    {
+      "parameters": {
+        "resource": "chat",
+        "operation": "complete",
+        "modelId": "gpt-4o-mini",
+        "messages": {
+          "values": [
+            {
+              "role": "system",
+              "content": "You are an expert social media copywriter. Given a content idea, write posts for 5 platforms. Format your response as valid JSON only with these keys: linkedin_post, instagram_caption, twitter_post, facebook_post, tiktok_caption. Each post should be optimized for that platform's style, character limits, and audience behavior. Include relevant emojis. For Twitter keep it under 280 chars. For LinkedIn be professional and insightful. For Instagram be engaging with hashtags. No markdown, just the JSON object."
+            },
+            {
+              "role": "user",
+              "content": "Content idea: {{ $json.Idea }}\nTone: {{ $json.Tone }}\nTarget audience: {{ $json['Target Audience'] }}"
+            }
+          ]
+        }
+      },
+      "id": "4",
+      "name": "AI — Generate 5 Platform Posts",
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1,
+      "position": [960, 300]
+    },
+    {
+      "parameters": {
+        "jsCode": "const raw = $input.item.json.message.content;\nlet posts;\ntry {\n  posts = JSON.parse(raw);\n} catch(e) {\n  const match = raw.match(/\\{[\\s\\S]*\\}/);\n  posts = match ? JSON.parse(match[0]) : {};\n}\nreturn [\n  {\n    json: {\n      linkedin: posts.linkedin_post || '',\n      instagram: posts.instagram_caption || '',\n      twitter: posts.twitter_post || '',\n      facebook: posts.facebook_post || '',\n      tiktok: posts.tiktok_caption || '',\n      original_idea: $('Get Content Ideas from Sheet').item.json.Idea\n    }\n  }\n];"
+      },
+      "id": "5",
+      "name": "Parse JSON Response",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 300]
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "profileId": "YOUR_BUFFER_PROFILE_ID",
+        "text": "={{ $json.linkedin }}",
+        "scheduledAt": "={{ $now.plus(1, 'day').set({hour: 9, minute: 0}).toISO() }}"
+      },
+      "id": "6",
+      "name": "Schedule LinkedIn Post",
+      "type": "n8n-nodes-base.buffer",
+      "typeVersion": 1,
+      "position": [1440, 100],
+      "notes": "Replace with your Buffer profile ID for LinkedIn"
+    },
+    {
+      "parameters": {
+        "authentication": "oAuth2",
+        "profileId": "YOUR_BUFFER_INSTAGRAM_ID",
+        "text": "={{ $json.instagram }}",
+        "scheduledAt": "={{ $now.plus(1, 'day').set({hour: 12, minute: 0}).toISO() }}"
+      },
+      "id": "7",
+      "name": "Schedule Instagram Post",
+      "type": "n8n-nodes-base.buffer",
+      "typeVersion": 1,
+      "position": [1440, 300]
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": "Content Ideas",
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Status": "Published",
+            "LinkedIn": "={{ $('Parse JSON Response').item.json.linkedin }}",
+            "Instagram": "={{ $('Parse JSON Response').item.json.instagram }}",
+            "Twitter": "={{ $('Parse JSON Response').item.json.twitter }}"
+          }
+        },
+        "options": {}
+      },
+      "id": "8",
+      "name": "Update Sheet — Mark as Published",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1440, 500]
+    }
+  ],
+  "connections": {
+    "Schedule — Every Monday 9am": {
+      "main": [[{ "node": "Get Content Ideas from Sheet", "type": "main", "index": 0 }]]
+    },
+    "Get Content Ideas from Sheet": {
+      "main": [[{ "node": "Filter — Only Pending Ideas", "type": "main", "index": 0 }]]
+    },
+    "Filter — Only Pending Ideas": {
+      "main": [[{ "node": "AI — Generate 5 Platform Posts", "type": "main", "index": 0 }]]
+    },
+    "AI — Generate 5 Platform Posts": {
+      "main": [[{ "node": "Parse JSON Response", "type": "main", "index": 0 }]]
+    },
+    "Parse JSON Response": {
+      "main": [[
+        { "node": "Schedule LinkedIn Post", "type": "main", "index": 0 },
+        { "node": "Schedule Instagram Post", "type": "main", "index": 0 },
+        { "node": "Update Sheet — Mark as Published", "type": "main", "index": 0 }
+      ]]
+    }
+  },
+  "_readme": {
+    "description": "Reads content ideas from Google Sheets, uses AI to write platform-specific posts for LinkedIn, Instagram, Twitter, Facebook, TikTok, then schedules them via Buffer.",
+    "google_sheet_columns": ["Idea", "Tone", "Target Audience", "Status", "LinkedIn", "Instagram", "Twitter"],
+    "setup_steps": [
+      "1. Replace YOUR_GOOGLE_SHEET_ID with your Sheet ID (from the URL)",
+      "2. Set up Google Sheets credential (OAuth2)",
+      "3. Set up OpenAI credential (API key)",
+      "4. Set up Buffer account at buffer.com (free plan works) and connect OAuth2",
+      "5. Replace YOUR_BUFFER_PROFILE_ID with the actual IDs from Buffer settings",
+      "6. Add your first content ideas to the Google Sheet and run the workflow"
+    ]
+  }
+}
